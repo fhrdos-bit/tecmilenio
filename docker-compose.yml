@@ -1,0 +1,60 @@
+services:
+
+  # --- Base de datos MySQL ---
+
+  db: 
+     image: mysql:8.0
+
+     container_name: tienda-manager-db
+
+     restart: unless-stopped
+
+     environment: 
+       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+       MYSQL_DATABASE: ${DB_NAME:-tienda_manager}
+
+     ports:
+      - "${DB_PORT:-3307}:3306"
+     # - "3307:3306"
+
+     volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/database_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+     #  - ./database/insert_demo_data.sql:/docker-entrypoint-initdb.d/02-demo-data.sql:ro
+
+     command: 
+      --default-authentication-plugin=mysql_native_password
+
+     healthcheck:
+       test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+       interval: 10s
+       timeout: 5s
+       retries: 30
+       start_period: 30s
+
+
+ # --- Aplicación Node.js ---
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tienda-manager-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+      DB_NAME: ${DB_NAME:-tienda_manager}
+      JWT_SECRET: ${JWT_SECRET:-cambia_esto_en_produccion}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
